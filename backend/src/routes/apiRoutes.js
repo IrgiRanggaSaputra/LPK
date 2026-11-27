@@ -2,7 +2,9 @@ import express from 'express';
 import { 
   register, 
   getRegistrations, 
-  exportCsv 
+  exportCsv,
+  resetRegistrations,
+  deleteRegistration
 } from '../controllers/pendaftaranController.js';
 import { 
   getAllNews, 
@@ -102,6 +104,8 @@ router.post('/auth/login', login);                    // Admin login
    PROTECTED ADMIN DASHBOARD ROUTES
    ========================================== */
 router.get('/pendaftar', requireAdminAuth, getRegistrations);
+router.delete('/pendaftar/reset', requireAdminAuth, resetRegistrations);
+router.delete('/pendaftar/:id', requireAdminAuth, deleteRegistration);
 router.get('/pendaftar/export/csv', requireAdminAuth, exportCsv);
 
 // News CRUD

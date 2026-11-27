@@ -503,6 +503,56 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleResetRegistrants = async () => {
+    if (!window.confirm(`⚠️ PERINGATAN:\nApakah Anda yakin ingin MENGHAPUS SEMUA (${registrantsList.length}) data calon peserta?\n\nTindakan ini akan mengosongkan seluruh formulir pendaftaran dan mengulang nomor urut ID dari #1.`)) {
+      return;
+    }
+
+    try {
+      setBtnLoading(true);
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch(`${API_BASE_URL}/api/pendaftar/reset`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.status === 401) return handleAuthError();
+      const result = await response.json();
+      if (response.ok && result.success) {
+        triggerNotification('success', 'Seluruh data calon peserta berhasil di-reset!');
+        fetchRegistrants();
+      } else {
+        triggerNotification('error', result.message || 'Gagal mereset data pendaftar.');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerNotification('error', 'Terjadi kesalahan sistem saat mereset data.');
+    } finally {
+      setBtnLoading(false);
+    }
+  };
+
+  const handleDeleteSingleRegistrant = async (id, name) => {
+    if (!window.confirm(`Hapus data pendaftaran atas nama "${name}"?`)) return;
+    try {
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch(`${API_BASE_URL}/api/pendaftar/${id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (response.status === 401) return handleAuthError();
+      const result = await response.json();
+      if (response.ok && result.success) {
+        triggerNotification('success', 'Data pendaftar berhasil dihapus.');
+        fetchRegistrants();
+      } else {
+        triggerNotification('error', result.message || 'Gagal menghapus pendaftar.');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerNotification('error', 'Gagal menghapus pendaftar.');
+    }
+  };
+
   const handlePrintPdf = (candidate) => {
     const printWindow = window.open('', '_blank', 'width=850,height=950');
     if (!printWindow) return alert('Gagal membuka jendela cetak. Pastikan pop-up diizinkan.');
@@ -1620,9 +1670,34 @@ export default function AdminDashboard() {
                   Data formulir pendaftaran lengkap dari website.
                 </p>
               </div>
-              <button onClick={handleExportCsv} className="btn btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
-                <FileSpreadsheet size={16} /> Unduh Data CSV
-              </button>
+              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <button 
+                  onClick={handleExportCsv} 
+                  className="btn btn-secondary" 
+                  disabled={registrantsList.length === 0}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}
+                >
+                  <FileSpreadsheet size={16} /> Unduh Data CSV
+                </button>
+                {registrantsList.length > 0 && (
+                  <button 
+                    onClick={handleResetRegistrants} 
+                    className="btn btn-outline" 
+                    disabled={btnLoading}
+                    style={{ 
+                      borderColor: 'var(--color-accent-red)', 
+                      color: 'var(--color-accent-red)', 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '0.5rem', 
+                      fontSize: '0.85rem' 
+                    }}
+                    title="Kosongkan tabel pendaftar dan reset ID ke #1"
+                  >
+                    <Trash2 size={15} /> Reset Semua Pendaftar
+                  </button>
+                )}
+              </div>
             </div>
 
             {registrantsLoading ? (
@@ -1670,9 +1745,18 @@ export default function AdminDashboard() {
                           <span className="badge-program">{row.desired_job}</span>
                         </td>
                         <td className="col-actions">
-                          <button onClick={() => setSelectedRegistrant(row)} className="btn btn-primary btn-mini" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <Eye size={13} /> Detail & CV
-                          </button>
+                          <div className="admin-table-actions">
+                            <button onClick={() => setSelectedRegistrant(row)} className="btn btn-primary btn-mini" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                              <Eye size={13} /> Detail & CV
+                            </button>
+                            <button 
+                              onClick={() => handleDeleteSingleRegistrant(row.id, row.name)} 
+                              className="btn btn-outline btn-mini btn-danger-mini"
+                              title="Hapus pendaftar ini"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -160,6 +160,40 @@ export const getRegistrations = async (req, res, next) => {
 };
 
 /**
+ * Reset / Truncate all registrations (Admin).
+ * Clears all rows and resets AUTO_INCREMENT to 1.
+ */
+export const resetRegistrations = async (req, res, next) => {
+  try {
+    const db = getDb();
+    await db.query('TRUNCATE TABLE registrations');
+    return res.status(200).json({
+      success: true,
+      message: 'Seluruh data calon peserta berhasil di-reset dan nomor urut diulang dari awal.'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * Delete a single registration by ID (Admin).
+ */
+export const deleteRegistration = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const db = getDb();
+    await db.execute('DELETE FROM registrations WHERE id = ?', [id]);
+    return res.status(200).json({
+      success: true,
+      message: 'Data calon peserta berhasil dihapus.'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Export registrations list as CSV file.
  * Cleanly formatted with UTF-8 BOM, semicolon delimiter for Indonesian/Global Excel,
  * proper text formatting for WhatsApp numbers (preserving leading 0), clean dates, and full file URLs.
