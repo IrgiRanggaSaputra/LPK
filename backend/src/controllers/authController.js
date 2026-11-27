@@ -41,7 +41,13 @@ export const login = async (req, res, next) => {
       return res.status(200).json({
         success: true,
         message: 'Login sukses! Dialihkan...',
-        token: sessionToken
+        token: sessionToken,
+        user: {
+          id: user.id,
+          username: user.username,
+          name: user.name || 'Administrator',
+          role: user.role || 'Admin'
+        }
       });
     } else {
       return res.status(401).json({

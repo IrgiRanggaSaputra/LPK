@@ -80,6 +80,8 @@ const createTables = async () => {
     CREATE TABLE IF NOT EXISTS users (
       id INT AUTO_INCREMENT PRIMARY KEY,
       username VARCHAR(100) UNIQUE NOT NULL,
+      name VARCHAR(100) DEFAULT 'Administrator',
+      role VARCHAR(50) DEFAULT 'Admin',
       password VARCHAR(255) NOT NULL,
       token VARCHAR(255),
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -122,7 +124,7 @@ const createTables = async () => {
     CREATE TABLE IF NOT EXISTS news (
       id INT AUTO_INCREMENT PRIMARY KEY,
       title VARCHAR(255) NOT NULL,
-      content TEXT NOT NULL,
+      content MEDIUMTEXT NOT NULL,
       category VARCHAR(100) NOT NULL,
       image_url VARCHAR(255) NOT NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -136,8 +138,88 @@ const createTables = async () => {
       name VARCHAR(255) NOT NULL,
       city VARCHAR(255) NOT NULL,
       program VARCHAR(255) NOT NULL,
-      quote TEXT NOT NULL,
+      quote MEDIUMTEXT NOT NULL,
       avatar VARCHAR(255),
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  // Programs table schema
+  const programsTable = `
+    CREATE TABLE IF NOT EXISTS programs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      badge VARCHAR(100) NOT NULL,
+      title_jp VARCHAR(255) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      description TEXT NOT NULL,
+      detail_1_label VARCHAR(100) NOT NULL,
+      detail_1_val VARCHAR(255) NOT NULL,
+      detail_2_label VARCHAR(100) NOT NULL,
+      detail_2_val VARCHAR(255) NOT NULL,
+      detail_3_label VARCHAR(100) NOT NULL,
+      detail_3_val VARCHAR(255) NOT NULL,
+      detail_4_label VARCHAR(100) NOT NULL,
+      detail_4_val VARCHAR(255) NOT NULL,
+      image_url VARCHAR(255),
+      order_num INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  // FAQs table schema
+  const faqsTable = `
+    CREATE TABLE IF NOT EXISTS faqs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      question VARCHAR(255) NOT NULL,
+      answer TEXT NOT NULL,
+      order_num INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  // Site Statistics table schema
+  const statisticsTable = `
+    CREATE TABLE IF NOT EXISTS site_statistics (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      icon VARCHAR(50) NOT NULL,
+      number VARCHAR(50) NOT NULL,
+      suffix VARCHAR(20) NOT NULL,
+      label VARCHAR(100) NOT NULL,
+      order_num INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  // Site Settings table schema
+  const settingsTable = `
+    CREATE TABLE IF NOT EXISTS site_settings (
+      setting_key VARCHAR(100) PRIMARY KEY,
+      setting_value TEXT NOT NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  // Facilities table schema
+  const facilitiesTable = `
+    CREATE TABLE IF NOT EXISTS facilities (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      description TEXT NOT NULL,
+      icon VARCHAR(50) NOT NULL,
+      image_urls TEXT,
+      order_num INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+  `;
+
+  // Flow Steps table schema
+  const flowStepsTable = `
+    CREATE TABLE IF NOT EXISTS flow_steps (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      step_num VARCHAR(20) NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      description TEXT NOT NULL,
+      order_num INT DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
@@ -147,6 +229,12 @@ const createTables = async () => {
     await dbPool.query(registrationsTable);
     await dbPool.query(newsTable);
     await dbPool.query(testimonialsTable);
+    await dbPool.query(programsTable);
+    await dbPool.query(faqsTable);
+    await dbPool.query(statisticsTable);
+    await dbPool.query(settingsTable);
+    await dbPool.query(facilitiesTable);
+    await dbPool.query(flowStepsTable);
     console.log('✅ MySQL tables checked and verified.');
 
     // Seed default admin user if users table is empty
@@ -156,7 +244,7 @@ const createTables = async () => {
       const defaultUser = process.env.ADMIN_USERNAME || 'admin';
       const defaultPass = process.env.ADMIN_PASSWORD || 'lpkadmin123';
       const hashedPass = hashPassword(defaultPass);
-      
+
       await dbPool.query(
         'INSERT INTO users (username, password) VALUES (?, ?)',
         [defaultUser, hashedPass]
@@ -168,7 +256,7 @@ const createTables = async () => {
     const [rows] = await dbPool.query('SELECT COUNT(*) as count FROM news');
     if (rows[0].count === 0) {
       console.log('📝 Seeding initial news data into MySQL...');
-      
+
       const sampleNews = [
         {
           title: "Tips Lolos Wawancara Kerja (Mensetsu) Perusahaan Jepang",
@@ -228,6 +316,241 @@ const createTables = async () => {
         );
       }
       console.log('✅ MySQL testimonials seeding complete.');
+    }
+
+    // Seed programs if empty
+    const [progCount] = await dbPool.query('SELECT COUNT(*) as count FROM programs');
+    if (progCount[0].count === 0) {
+      console.log('📝 Seeding initial programs into MySQL...');
+      const samplePrograms = [
+        {
+          badge: "Magang Kerja",
+          title_jp: "技能実習 (GINOU JISSHUSEI)",
+          title: "Pemagangan Jepang",
+          description: "Program pelatihan kerja praktek di berbagai lini pekerjaan di Jepang untuk meningkatkan keterampilan teknis dan etos kerja standar internasional.",
+          detail_1_label: "Lini Kerja",
+          detail_1_val: "Pertanian, Konstruksi, Produksi Makanan, Perawatan Mobil, Caregiver",
+          detail_2_label: "Syarat Usia",
+          detail_2_val: "18 - 26 Tahun",
+          detail_3_label: "Durasi",
+          detail_3_val: "Kontrak 3 Tahun (Dapat Diperpanjang)",
+          detail_4_label: "Estimasi Gaji",
+          detail_4_val: "Rp 14 - 18 Juta / Bulan (Bersih)",
+          order_num: 1
+        },
+        {
+          badge: "Belajar Bahasa",
+          title_jp: "日本語能力試験 (JLPT PREPARATION)",
+          title: "Persiapan JLPT",
+          description: "Program belajar bahasa Jepang komprehensif bagi peserta yang ingin menguasai bahasa Jepang tingkat dasar hingga menengah tanpa minat pergi ke Jepang.",
+          detail_1_label: "Materi",
+          detail_1_val: "Tata Bahasa, Kanji, Dokkai & Choukai",
+          detail_2_label: "Tingkatan",
+          detail_2_val: "Level N5 sampai N3",
+          detail_3_label: "Peserta",
+          detail_3_val: "Mahasiswa, Karyawan, Umum & Hobi",
+          detail_4_label: "Sertifikasi",
+          detail_4_val: "Persiapan Ujian Resmi JLPT",
+          order_num: 2
+        },
+        {
+          badge: "Ujian Kerja SSW",
+          title_jp: "国際交流基金 (JFT-BASIC PREPARATION)",
+          title: "Persiapan JFT Basic",
+          description: "Bimbingan belajar intensif untuk membantu calon pekerja berkemampuan khusus (Tokutei Ginou / SSW) mendapatkan kompetensi bahasa Jepang standar JFT Basic A2.",
+          detail_1_label: "Target",
+          detail_1_val: "Kandidat Tokutei Ginou (SSW) Jepang",
+          detail_2_label: "Durasi Belajar",
+          detail_2_val: "Kelas Intensif 3 - 4 Bulan",
+          detail_3_label: "Kurikulum",
+          detail_3_val: "Standar Ujian JFT-Basic A2",
+          detail_4_label: "Sertifikat",
+          detail_4_val: "Dokumen Persyaratan Utama Visa SSW",
+          order_num: 3
+        }
+      ];
+
+      for (const p of samplePrograms) {
+        await dbPool.query(
+          `INSERT INTO programs (badge, title_jp, title, description, detail_1_label, detail_1_val, detail_2_label, detail_2_val, detail_3_label, detail_3_val, detail_4_label, detail_4_val, order_num) 
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [p.badge, p.title_jp, p.title, p.description, p.detail_1_label, p.detail_1_val, p.detail_2_label, p.detail_2_val, p.detail_3_label, p.detail_3_val, p.detail_4_label, p.detail_4_val, p.order_num]
+        );
+      }
+      console.log('✅ MySQL programs seeding complete.');
+    }
+
+    // Seed FAQs if empty
+    const [faqCount] = await dbPool.query('SELECT COUNT(*) as count FROM faqs');
+    if (faqCount[0].count === 0) {
+      console.log('📝 Seeding initial FAQs into MySQL...');
+      const sampleFaqs = [
+        {
+          question: "Apakah LPK ini resmi dan berizin SO?",
+          answer: "Ya, LPK kami resmi terdaftar di KEMNAKER RI dengan Nomor Izin LPK: 503/482/LATTAS/2026 dan status Sending Organization (SO) resmi KEP.891/LATTAS/IX/2026. Seluruh proses rekrutmen hingga pemberangkatan dilakukan secara transparan dan sesuai hukum.",
+          order_num: 1
+        },
+        {
+          question: "Berapa lama waktu pelatihan bahasa hingga terbang?",
+          answer: "Rata-rata pelatihan memakan waktu 4 hingga 6 bulan. Durasi ini mencakup materi bahasa Jepang tingkat dasar (N5/N4), pelatihan fisik, pengenalan etos kerja (FMD), serta persiapan wawancara kerja (Mensetsu) bersama user Jepang.",
+          order_num: 2
+        },
+        {
+          question: "Bagaimana jika saya belum bisa berbahasa Jepang sama sekali?",
+          answer: "Anda tidak perlu khawatir. Kurikulum LPK kami dirancang untuk pemula yang belajar dari nol (diawali pengenalan huruf Hiragana, Katakana, kosakata dasar, hingga percakapan praktis). Pembelajaran dipandu oleh Sensei ahli.",
+          order_num: 3
+        },
+        {
+          question: "Berapa batas usia minimal dan maksimal untuk mendaftar?",
+          answer: "Berdasarkan regulasi imigrasi dan program kerja Jepang: Program Magang (Ginou Jisshusei) ditujukan untuk usia 18 - 26 tahun. Sementara Program Keahlian Khusus (Tokutei Ginou / SSW) menerima peserta usia 18 - 30 tahun.",
+          order_num: 4
+        },
+        {
+          question: "Apakah biaya pelatihan bisa dicicil?",
+          answer: "Benar. Untuk meringankan beban calon peserta dan orang tua, kami menyediakan skema pembayaran biaya diklat yang dapat diangsur beberapa kali selama masa pendidikan berlangsung di LPK.",
+          order_num: 5
+        }
+      ];
+
+      for (const f of sampleFaqs) {
+        await dbPool.query(
+          `INSERT INTO faqs (question, answer, order_num) VALUES (?, ?, ?)`,
+          [f.question, f.answer, f.order_num]
+        );
+      }
+      console.log('✅ MySQL FAQs seeding complete.');
+    }
+
+    // Seed site statistics if empty
+    const [statCount] = await dbPool.query('SELECT COUNT(*) as count FROM site_statistics');
+    if (statCount[0].count === 0) {
+      console.log('📝 Seeding site statistics into MySQL...');
+      const sampleStats = [
+        { icon: "plane", number: "1.250", suffix: "+", label: "Alumni Terbang", order_num: 1 },
+        { icon: "building", number: "48", suffix: "+", label: "Mitra Perusahaan", order_num: 2 },
+        { icon: "timer", number: "4-6", suffix: "Bulan", label: "Waktu Pelatihan", order_num: 3 },
+        { icon: "graduation", number: "100", suffix: "%", label: "Proses Resmi", order_num: 4 }
+      ];
+
+      for (const s of sampleStats) {
+        await dbPool.query(
+          `INSERT INTO site_statistics (icon, number, suffix, label, order_num) VALUES (?, ?, ?, ?, ?)`,
+          [s.icon, s.number, s.suffix, s.label, s.order_num]
+        );
+      }
+      console.log('✅ MySQL site statistics seeding complete.');
+    }
+
+    // Seed site settings if empty
+    const [settingsCount] = await dbPool.query('SELECT COUNT(*) as count FROM site_settings');
+    if (settingsCount[0].count === 0) {
+      console.log('📝 Seeding site settings into MySQL...');
+      const defaultSettings = {
+        hero_badge: "Resmi Terakreditasi KEMNAKER RI",
+        hero_title: "Raih Karir Global Sejak Usia Muda: Bekerja Resmi di Jepang",
+        hero_description: "Program Magang Resmi (Ginou Jisshusei) dan Pekerja Keahlian Khusus (Tokutei Ginou / SSW). Kami membimbing putra-putri Anda dari nol (tanpa dasar bahasa) hingga sukses terbang dan mandiri di Jepang.",
+        hero_image: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=600&auto=format&fit=crop",
+        hero_card_title: "98% Alumni Lulus",
+        hero_card_subtitle: "Terbang & Kerja di Jepang",
+        about_title: "Lembaga Pelatihan Kerja Resmi dengan Jaminan Keberangkatan",
+        about_description: "LPK Kiyoraka Asia Global mulai berdiri sejak tahun 2018.\nLPK Kiyoraka Asia Global atau lebih dikenal sebagai LPK Kiyoraka berhasil bertahan dari gempuran virus corona yang mewabah mulai dari akhir tahun 2019, setahun setelah LPK Kiyoraka berdiri. Kini setelah wabah berakhir, LPK Kiyoraka siap menerima Peserta yang berminat untuk magang ke jepang atau sekedar belajar bahasa jepang hingga level tertentu.",
+        about_badge_title: "TERAKREDITASI",
+        about_badge_subtitle: "Sistem Manajemen Mutu",
+        about_image: "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop",
+        contact_whatsapp: "62895600157209",
+        contact_phone: "+6285121541774",
+        contact_email: "kiyorakaglobal@gmail.com",
+        contact_address: "Jl. Ciganitri No.80 Ds.Lengkong Kec.Bojongsoang Kab.Bandung, Bandung 40287",
+        contact_maps_url: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d17465.07296725593!2d107.6252569267201!3d-6.967355320058008!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e68e947377ed12f%3A0xd10aff7364d114a9!2sLPK%20Kiyoraka%20Asia%20Global!5e1!3m2!1sid!2sid!4v1786521973480!5m2!1sid!2sid"
+      };
+
+      for (const [key, value] of Object.entries(defaultSettings)) {
+        await dbPool.query(
+          `INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?)`,
+          [key, value]
+        );
+      }
+      console.log('✅ MySQL site settings seeding complete.');
+    }
+
+    // Seed facilities if empty
+    const [facCount] = await dbPool.query('SELECT COUNT(*) as count FROM facilities');
+    if (facCount[0].count === 0) {
+      console.log('📝 Seeding facilities into MySQL...');
+      const sampleFacilities = [
+        {
+          title: "Asrama Pembiasaan Karakter",
+          description: "Lebih dari sekadar tempat beristirahat yang bersih dan nyaman. Asrama LPK adalah laboratorium pembiasaan karakter. Di sini, peserta berlatih hidup mandiri, menerapkan budaya kebersihan berkelompok, bangun tepat waktu, dan disiplin merawat lingkungan harian ala Jepang.",
+          icon: "home",
+          order_num: 1
+        },
+        {
+          title: "Ruang Kelas Audio Visual AC",
+          description: "Proses belajar bahasa Jepang menjadi menyenangkan dan efektif. Ruang kelas kami dirancang modern dengan pendingin ruangan (AC), alat bantu audio-visual interaktif untuk melatih pendengaran (Choukai), serta modul belajar terstruktur guna memastikan kelulusan ujian kompetensi bahasa Jepang (JFT/JLPT).",
+          icon: "graduation",
+          order_num: 2
+        },
+        {
+          title: "Mushola Nyaman & Asri",
+          description: "Ketenangan spiritual adalah kunci ketangguhan mental. Kami menyediakan Mushola yang bersih, rapi, dan sejuk di lingkungan LPK untuk memudahkan para peserta melaksanakan ibadah tepat waktu secara berjamaah, menjaga keseimbangan spiritual selama masa pendidikan intensif.",
+          icon: "compass",
+          order_num: 3
+        }
+      ];
+
+      for (const f of sampleFacilities) {
+        await dbPool.query(
+          `INSERT INTO facilities (title, description, icon, order_num) VALUES (?, ?, ?, ?)`,
+          [f.title, f.description, f.icon, f.order_num]
+        );
+      }
+      console.log('✅ MySQL facilities seeding complete.');
+    }
+
+    // Seed flow steps if empty
+    const [stepCount] = await dbPool.query('SELECT COUNT(*) as count FROM flow_steps');
+    if (stepCount[0].count === 0) {
+      console.log('📝 Seeding flow steps into MySQL...');
+      const sampleSteps = [
+        {
+          step_num: "01",
+          title: "Pendaftaran & Seleksi Berkas",
+          description: "Mengisi formulir pendaftaran online di website ini, dilanjutkan verifikasi berkas administrasi dan wawancara awal di kantor LPK.",
+          order_num: 1
+        },
+        {
+          step_num: "02",
+          title: "Pelatihan Bahasa & Budaya",
+          description: "Mengikuti pendidikan intensif bahasa Jepang (Minna no Nihongo), pengenalan budaya kerja Jepang, serta bimbingan fisik, mental, dan disiplin (FMD).",
+          order_num: 2
+        },
+        {
+          step_num: "03",
+          title: "Wawancara dengan Perusahaan (Mensetsu)",
+          description: "Peserta dipertemukan langsung dengan pihak perwakilan perusahaan penerima dari Jepang secara online maupun offline (wawancara kerja).",
+          order_num: 3
+        },
+        {
+          step_num: "04",
+          title: "Penerbitan COE & Visa Kerja",
+          description: "Setelah lulus wawancara, pihak LPK akan mengurus Certificate of Eligibility (COE) ke imigrasi Jepang dan mengajukan visa kerja resmi di Kedutaan.",
+          order_num: 4
+        },
+        {
+          step_num: "05",
+          title: "Pemberangkatan & Mulai Kerja",
+          description: "Pemberangkatan secara berkelompok dari Bandara Soekarno-Hatta menuju Jepang. Peserta dijemput oleh pihak Kumiai dan langsung bekerja.",
+          order_num: 5
+        }
+      ];
+
+      for (const s of sampleSteps) {
+        await dbPool.query(
+          `INSERT INTO flow_steps (step_num, title, description, order_num) VALUES (?, ?, ?, ?)`,
+          [s.step_num, s.title, s.description, s.order_num]
+        );
+      }
+      console.log('✅ MySQL flow steps seeding complete.');
     }
   } catch (error) {
     console.error('❌ Failed to verify/create tables in MySQL:', error.message);

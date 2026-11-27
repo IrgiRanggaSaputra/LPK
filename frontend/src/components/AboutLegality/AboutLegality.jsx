@@ -1,21 +1,43 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Award, Users, BookOpen } from 'lucide-react';
+import { API_BASE_URL, getMediaUrl } from '../../config/api';
 import './AboutLegality.css';
 
+const DEFAULT_ABOUT = {
+  about_title: 'Lembaga Pelatihan Kerja Resmi dengan Jaminan Keberangkatan',
+  about_description: 'LPK Kiyoraka Asia Global mulai berdiri sejak tahun 2018.\nLPK Kiyoraka Asia Global atau lebih dikenal sebagai LPK Kiyoraka berhasil bertahan dari gempuran virus corona yang mewabah mulai dari akhir tahun 2019, setahun setelah LPK Kiyoraka berdiri. Kini setelah wabah berakhir, LPK Kiyoraka siap menerima Peserta yang berminat untuk magang ke jepang atau sekedar belajar bahasa jepang hingga level tertentu.',
+  about_badge_title: 'TERAKREDITASI',
+  about_badge_subtitle: 'Sistem Manajemen Mutu',
+  about_image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop'
+};
+
 export default function AboutLegality() {
+  const [content, setContent] = useState(DEFAULT_ABOUT);
+
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/api/settings`)
+      .then(res => res.json())
+      .then(result => {
+        if (result.success && result.data) {
+          setContent(prev => ({ ...prev, ...result.data }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <section id="tentang" className="section container">
       <div className="about-grid">
         {/* Left Side: Photo and Legality Badge */}
         <div className="about-graphics animate-slide-up">
           <img
-            src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=800&auto=format&fit=crop"
+            src={getMediaUrl(content.about_image) || DEFAULT_ABOUT.about_image}
             alt="Kegiatan Belajar Bahasa Jepang"
             className="about-img-main"
           />
           <div className="about-badge-legality">
-            <h3>TERAKREDITASI</h3>
-            <p>Sistem Manajemen Mutu</p>
+            <h3>{content.about_badge_title || DEFAULT_ABOUT.about_badge_title}</h3>
+            <p>{content.about_badge_subtitle || DEFAULT_ABOUT.about_badge_subtitle}</p>
           </div>
         </div>
 
@@ -23,12 +45,11 @@ export default function AboutLegality() {
         <div className="about-info animate-fade-in" style={{ animationDelay: '0.1s' }}>
           <span className="section-tag">TENTANG KAMI</span>
           <h2 className="about-title">
-            Lembaga Pelatihan Kerja Resmi dengan Jaminan <span>Keberangkatan</span>
+            {content.about_title || DEFAULT_ABOUT.about_title}
           </h2>
 
-          <p className="about-text" style={{ textAlign: "justify" }}>
-            LPK Kiyoraka Asia Global mulai berdiri sejak tahun 2018.<br />
-            LPK Kiyoraka Asia Global atau lebih dikenal sebagai LPK Kiyoraka berhasil bertahan dari gempuran virus corona yang mewabah mulai dari akhir tahun 2019, setahun setelah LPK Kiyoraka berdiri. Kini setelah wabah berakhir, LPK Kiyoraka siap menerima Peserta yang berminat untuk magang ke jepang atau sekedar belajar bahasa jepang hingga level tertentu.
+          <p className="about-text" style={{ textAlign: "justify", whiteSpace: "pre-line" }}>
+            {content.about_description || DEFAULT_ABOUT.about_description}
           </p>
           <br />
           {/* Core Features Grid */}

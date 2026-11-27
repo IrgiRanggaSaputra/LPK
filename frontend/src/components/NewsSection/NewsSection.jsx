@@ -60,28 +60,41 @@ export default function NewsSection() {
         <div className="news-grid">
           {news.map((item) => (
             <div key={item.id} className="news-card animate-slide-up">
-              <img src={getMediaUrl(item.image_url)} alt={item.title} className="news-card-img" />
+              <div 
+                className="news-card-img-wrapper" 
+                onClick={() => setSelectedArticle(item)}
+                style={{ cursor: 'pointer' }}
+                title={`Baca: ${item.title}`}
+              >
+                <img src={getMediaUrl(item.image_url)} alt={item.title} className="news-card-img" />
+              </div>
               <div className="news-card-body">
                 <span className="news-card-tag">{item.category}</span>
-                <h3 className="news-card-title">{item.title}</h3>
+                <h3 
+                  className="news-card-title"
+                  onClick={() => setSelectedArticle(item)}
+                  style={{ cursor: 'pointer' }}
+                  title={item.title}
+                >
+                  {item.title}
+                </h3>
                 <p className="news-card-text">{item.content}</p>
                 
                 <button 
                   onClick={() => setSelectedArticle(item)}
-                  className="btn btn-outline" 
-                  style={{ fontSize: '0.8rem', padding: '0.5rem 1rem', alignSelf: 'flex-start', marginTop: 'auto' }}
+                  className="btn btn-outline news-card-btn" 
                 >
                   <BookOpen size={14} />
                   Baca Selengkapnya
                 </button>
               </div>
               <div className="news-card-footer">
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Calendar size={12} />
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Calendar size={13} />
                   {new Date(item.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}
                 </span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <User size={12} />
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <User size={13} />
                   Admin LPK
                 </span>
               </div>
@@ -92,37 +105,60 @@ export default function NewsSection() {
 
       {/* Modal overlay to read full news article */}
       {selectedArticle && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(15, 44, 89, 0.6)',
-          backdropFilter: 'blur(5px)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          zIndex: 9999,
-          padding: '1.5rem'
-        }}>
+        <div 
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedArticle(null);
+          }}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(15, 23, 42, 0.75)',
+            backdropFilter: 'blur(6px)',
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            zIndex: 9999,
+            padding: '1.25rem'
+          }}
+        >
           <div className="glass-card animate-scale-up" style={{
-            backgroundColor: 'var(--color-bg-white)',
-            maxWidth: '650px',
+            backgroundColor: '#ffffff',
+            maxWidth: '780px',
             width: '100%',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: '16px',
             overflow: 'hidden',
-            boxShadow: 'var(--shadow-lg)',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
             display: 'flex',
             flexDirection: 'column',
             maxHeight: '90vh'
           }}>
-            {/* Modal Image Header */}
-            <div style={{ position: 'relative', height: '240px', overflow: 'hidden' }}>
+            {/* Modal Image Header - Uncropped Full View */}
+            <div style={{
+              position: 'relative',
+              width: '100%',
+              minHeight: '220px',
+              maxHeight: '440px',
+              backgroundColor: '#0a0f1d',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden'
+            }}>
               <img 
                 src={getMediaUrl(selectedArticle.image_url)} 
                 alt={selectedArticle.title} 
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{
+                  maxWidth: '100%',
+                  maxHeight: '440px',
+                  width: 'auto',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  display: 'block',
+                  margin: '0 auto'
+                }}
               />
               <button 
                 onClick={() => setSelectedArticle(null)}
@@ -130,16 +166,18 @@ export default function NewsSection() {
                   position: 'absolute',
                   top: '1rem',
                   right: '1rem',
-                  backgroundColor: 'rgba(0,0,0,0.5)',
+                  backgroundColor: 'rgba(0,0,0,0.65)',
                   border: 'none',
                   borderRadius: '50%',
                   color: '#fff',
-                  width: '36px',
-                  height: '36px',
+                  width: '38px',
+                  height: '38px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  zIndex: 2,
+                  transition: 'background-color 0.2s ease'
                 }}
                 aria-label="Tutup"
               >
@@ -147,27 +185,41 @@ export default function NewsSection() {
               </button>
             </div>
 
-            {/* Modal Content body */}
-            <div style={{ padding: '2rem', overflowY: 'auto', flexGrow: 1 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+            {/* Modal Content body - Shows 100% of the news article cleanly */}
+            <div className="news-modal-scroll" style={{ padding: '2rem 2.5rem', overflowY: 'auto', flexGrow: 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <span className="news-card-tag" style={{ margin: 0 }}>{selectedArticle.category}</span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                  <Calendar size={12} />
-                  {new Date(selectedArticle.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.825rem', color: 'var(--color-text-muted)' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <Calendar size={13} />
+                    {new Date(selectedArticle.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <User size={13} />
+                    Admin LPK
+                  </span>
+                </div>
               </div>
               
-              <h3 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-primary)', marginBottom: '1.25rem', lineHeight: '1.3' }}>
+              <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--color-primary)', marginBottom: '1.5rem', lineHeight: '1.35' }}>
                 {selectedArticle.title}
-              </h3>
+              </h2>
               
-              <p style={{ color: 'var(--color-text-dark)', fontSize: '0.975rem', lineHeight: '1.7', whiteSpace: 'pre-line' }}>
-                {selectedArticle.content}
-              </p>
+              <div className="news-modal-paragraphs">
+                {selectedArticle.content ? (
+                  selectedArticle.content.split(/\n+/).map((para, idx) => (
+                    <p key={idx} className="news-modal-p">
+                      {para.trim()}
+                    </p>
+                  ))
+                ) : (
+                  <p style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>Konten berita tidak tersedia.</p>
+                )}
+              </div>
             </div>
 
             {/* Modal Footer */}
-            <div style={{ padding: '1.25rem 2rem', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', backgroundColor: 'var(--color-bg-light)' }}>
+            <div style={{ padding: '1.25rem 2.5rem', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', backgroundColor: '#f8fafc' }}>
               <button 
                 onClick={() => setSelectedArticle(null)}
                 className="btn btn-secondary btn-sm"

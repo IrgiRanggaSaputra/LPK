@@ -22,13 +22,13 @@ const storage = multer.diskStorage({
 
 // File Type Filter
 const fileFilter = (req, file, cb) => {
-  const allowedExtensions = ['.jpg', '.jpeg', '.png', '.pdf'];
+  const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.jfif', '.pdf'];
   const ext = path.extname(file.originalname).toLowerCase();
   
   if (allowedExtensions.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error('Format file tidak didukung. Hanya file JPG, JPEG, PNG, dan PDF yang diperbolehkan.'), false);
+    cb(new Error(`Format file "${file.originalname}" tidak didukung. Hanya file JPG, JPEG, PNG, WEBP, dan PDF yang diperbolehkan.`), false);
   }
 };
 
@@ -37,7 +37,7 @@ const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
   limits: {
-    fileSize: 3 * 1024 * 1024 // 3MB Limit
+    fileSize: 10 * 1024 * 1024 // 10MB Limit per file
   }
 });
 

@@ -161,62 +161,123 @@ export const getRegistrations = async (req, res, next) => {
 
 /**
  * Export registrations list as CSV file.
+ * Cleanly formatted with UTF-8 BOM, semicolon delimiter for Indonesian/Global Excel,
+ * proper text formatting for WhatsApp numbers (preserving leading 0), clean dates, and full file URLs.
  */
 export const exportCsv = async (req, res, next) => {
   try {
     const db = getDb();
     const [list] = await db.query('SELECT * FROM registrations ORDER BY created_at DESC');
 
-    const escapeCsv = (val) => {
-      if (val === null || val === undefined) return '';
-      let str = String(val).replace(/\r?\n/g, ' '); // remove line breaks
-      str = str.replace(/"/g, '""'); // escape double quotes
+    const host = req.get('host');
+    const protocol = req.protocol;
+    const baseUrl = process.env.BASE_URL || `${protocol}://${host}`;
+
+    // Standard CSV Cell escaping
+    const escapeCell = (val) => {
+      if (val === null || val === undefined) return '""';
+      let str = String(val).replace(/\r?\n/g, ' ').replace(/"/g, '""');
       return `"${str}"`;
     };
 
+    // Format phone number specifically for Excel so it retains leading '0' without scientific notation
+    const formatPhone = (val) => {
+      if (!val) return '""';
+      const cleanPhone = String(val).replace(/\r?\n/g, '').trim();
+      return `"=""${cleanPhone}"""`;
+    };
+
+    // Format date in clean YYYY-MM-DD HH:mm:ss format
+    const formatDate = (val) => {
+      if (!val) return '""';
+      try {
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return `"${val}"`;
+        const pad = (n) => String(n).padStart(2, '0');
+        const formatted = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        return `"${formatted}"`;
+      } catch (e) {
+        return `"${val}"`;
+      }
+    };
+
+    const formatFileUrl = (path) => {
+      if (!path) return '""';
+      const cleanPath = String(path).replace(/\\/g, '/');
+      const fullUrl = cleanPath.startsWith('http') ? cleanPath : `${baseUrl}/${cleanPath}`;
+      return `"${fullUrl}"`;
+    };
+
     const headers = [
-      "ID", "Nama Lengkap", "WhatsApp", "Jenis Kelamin", "Tempat Tanggal Lahir", "Usia",
-      "Status Pernikahan", "Alamat Rumah", "Tinggi Badan", "Berat Badan", "Ada Tato",
-      "Pendidikan Terakhir", "Jurusan", "File Ijazah", "Tujuan Bergabung", "Punya SIM A",
-      "File SIM A", "Pernah Belajar JP", "Punya Sertifikat", "File Sertifikat",
-      "Level Bahasa JP", "Job Diinginkan", "Alasan Ke Jepang", "Sumber Info", "Tanggal Terdaftar"
+      "No",
+      "ID Pendaftaran",
+      "Nama Lengkap",
+      "Nomor WhatsApp",
+      "Jenis Kelamin",
+      "Tempat & Tanggal Lahir",
+      "Usia (Tahun)",
+      "Status Pernikahan",
+      "Alamat Lengkap",
+      "Tinggi Badan (cm)",
+      "Berat Badan (kg)",
+      "Memiliki Tato",
+      "Pendidikan Terakhir",
+      "Jurusan / Sekolah",
+      "Link Berkas Ijazah",
+      "Tujuan Bergabung LPK",
+      "Punya SIM A",
+      "Link Foto SIM A",
+      "Pernah Belajar Bahasa Jepang",
+      "Punya Sertifikat Bahasa",
+      "Link Foto Sertifikat",
+      "Level Bahasa Jepang",
+      "Job / Posisi Yang Diinginkan",
+      "Alasan Ingin Bekerja di Jepang",
+      "Sumber Informasi LPK",
+      "Tanggal & Waktu Mendaftar"
     ];
 
-    let csvContent = headers.join(',') + '\n';
+    // Prepend UTF-8 Byte Order Mark (\uFEFF) and sep=; so Excel automatically identifies columns and UTF-8
+    let csvContent = '\uFEFFsep=;\r\n';
+    csvContent += headers.map(h => `"${h}"`).join(';') + '\r\n';
 
+    let index = 1;
     for (const item of list) {
       const row = [
+        index++,
         item.id,
-        escapeCsv(item.name),
-        escapeCsv(item.whatsapp),
-        escapeCsv(item.gender),
-        escapeCsv(item.birth_place_date),
-        item.age,
-        escapeCsv(item.marital_status),
-        escapeCsv(item.address),
-        item.height,
-        item.weight,
-        escapeCsv(item.has_tattoo),
-        escapeCsv(item.last_education),
-        escapeCsv(item.major),
-        escapeCsv(item.ijazah_photo ? `http://localhost:5000/${item.ijazah_photo}` : ''),
-        escapeCsv(item.joining_purpose),
-        escapeCsv(item.has_sim_a),
-        escapeCsv(item.sim_a_photo ? `http://localhost:5000/${item.sim_a_photo}` : ''),
-        escapeCsv(item.studied_japanese),
-        escapeCsv(item.has_certificate),
-        escapeCsv(item.certificate_photo ? `http://localhost:5000/${item.certificate_photo}` : ''),
-        escapeCsv(item.japanese_level),
-        escapeCsv(item.desired_job),
-        escapeCsv(item.japan_reason),
-        escapeCsv(item.lpk_info_source),
-        item.created_at
+        escapeCell(item.name),
+        formatPhone(item.whatsapp),
+        escapeCell(item.gender),
+        escapeCell(item.birth_place_date),
+        item.age || '-',
+        escapeCell(item.marital_status),
+        escapeCell(item.address),
+        item.height || '-',
+        item.weight || '-',
+        escapeCell(item.has_tattoo),
+        escapeCell(item.last_education),
+        escapeCell(item.major),
+        formatFileUrl(item.ijazah_photo),
+        escapeCell(item.joining_purpose),
+        escapeCell(item.has_sim_a),
+        formatFileUrl(item.sim_a_photo),
+        escapeCell(item.studied_japanese),
+        escapeCell(item.has_certificate),
+        formatFileUrl(item.certificate_photo),
+        escapeCell(item.japanese_level),
+        escapeCell(item.desired_job),
+        escapeCell(item.japan_reason),
+        escapeCell(item.lpk_info_source),
+        formatDate(item.created_at)
       ];
-      csvContent += row.join(',') + '\n';
+      csvContent += row.join(';') + '\r\n';
     }
 
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename=laporan_pendaftar_lpk.csv');
+    const filename = `data_pendaftar_lpk_${new Date().toISOString().slice(0, 10)}.csv`;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     return res.status(200).send(csvContent);
 
   } catch (error) {

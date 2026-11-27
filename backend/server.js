@@ -30,10 +30,11 @@ app.use('/api', apiRoutes);
 
 // Error Handling Middleware
 app.use((err, req, res, next) => {
-  console.error('Unhandled Server Error:', err);
-  res.status(500).json({
+  console.error('Unhandled Server Error:', err.message || err);
+  const status = err.status || (err.name === 'MulterError' ? 400 : 500);
+  res.status(status).json({
     success: false,
-    message: 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.'
+    message: err.message || 'Terjadi kesalahan pada server. Silakan coba beberapa saat lagi.'
   });
 });
 
