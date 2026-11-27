@@ -237,6 +237,50 @@ const createTables = async () => {
     await dbPool.query(flowStepsTable);
     console.log('✅ MySQL tables checked and verified.');
 
+    // Auto-migrate schema: add any missing columns in existing tables
+    try {
+      // 1. Check and add 'name' column to users table
+      const [nameCol] = await dbPool.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'name'
+      `);
+      if (nameCol.length === 0) {
+        console.log("🔄 Migrating: Adding missing 'name' column to 'users' table...");
+        await dbPool.query(`ALTER TABLE users ADD COLUMN name VARCHAR(100) DEFAULT 'Administrator' AFTER username`);
+      }
+
+      // 2. Check and add 'role' column to users table
+      const [roleCol] = await dbPool.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role'
+      `);
+      if (roleCol.length === 0) {
+        console.log("🔄 Migrating: Adding missing 'role' column to 'users' table...");
+        await dbPool.query(`ALTER TABLE users ADD COLUMN role VARCHAR(50) DEFAULT 'Admin' AFTER name`);
+      }
+
+      // 3. Check and add 'image_urls' column to facilities table
+      const [imgUrlsCol] = await dbPool.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'facilities' AND COLUMN_NAME = 'image_urls'
+      `);
+      if (imgUrlsCol.length === 0) {
+        console.log("🔄 Migrating: Adding missing 'image_urls' column to 'facilities' table...");
+        await dbPool.query(`ALTER TABLE facilities ADD COLUMN image_urls TEXT AFTER icon`);
+      }
+
+      // 4. Update existing users with default values if null or empty
+      await dbPool.query(`UPDATE users SET name = 'Administrator' WHERE name IS NULL OR name = ''`);
+      await dbPool.query(`UPDATE users SET role = 'Admin' WHERE role IS NULL OR role = ''`);
+
+      // 5. Upgrade news.content and testimonials.quote to MEDIUMTEXT
+      await dbPool.query(`ALTER TABLE news MODIFY COLUMN content MEDIUMTEXT NOT NULL`);
+      await dbPool.query(`ALTER TABLE testimonials MODIFY COLUMN quote MEDIUMTEXT NOT NULL`);
+      console.log('✅ MySQL schema migrations verified.');
+    } catch (migErr) {
+      console.warn("⚠️ Schema auto-migration warning:", migErr.message);
+    }
+
     // Seed default admin user if users table is empty
     const [usersCount] = await dbPool.query('SELECT COUNT(*) as count FROM users');
     if (usersCount[0].count === 0) {

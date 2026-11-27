@@ -1,19 +1,61 @@
 import { getDb, hashPassword } from '../config/db.js';
 
 /**
+ * Self-healing helper to ensure 'name' and 'role' columns exist in users table
+ */
+const ensureUserColumnsExist = async (db) => {
+  try {
+    const [nameCol] = await db.query(`
+      SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'name'
+    `);
+    if (nameCol.length === 0) {
+      await db.query(`ALTER TABLE users ADD COLUMN name VARCHAR(100) DEFAULT 'Administrator' AFTER username`);
+    }
+
+    const [roleCol] = await db.query(`
+      SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'role'
+    `);
+    if (roleCol.length === 0) {
+      await db.query(`ALTER TABLE users ADD COLUMN role VARCHAR(50) DEFAULT 'Admin' AFTER name`);
+    }
+  } catch (err) {
+    console.warn('⚠️ ensureUserColumnsExist warning:', err.message);
+  }
+};
+
+/**
  * Get all admin users list
  */
 export const getAllUsers = async (req, res, next) => {
   try {
     const db = getDb();
+    await ensureUserColumnsExist(db);
     const [users] = await db.query(
-      'SELECT id, username, name, role, created_at FROM users ORDER BY id ASC'
+      'SELECT id, username, COALESCE(name, "Administrator") as name, COALESCE(role, "Admin") as role, created_at FROM users ORDER BY id ASC'
     );
     return res.status(200).json({
       success: true,
       data: users
     });
   } catch (error) {
+    // If somehow name or role is still missing, fallback to querying basic columns
+    if (error.code === 'ER_BAD_FIELD_ERROR' || error.message.includes("Unknown column")) {
+      try {
+        const db = getDb();
+        const [users] = await db.query(
+          'SELECT id, username, created_at FROM users ORDER BY id ASC'
+        );
+        const mapped = users.map(u => ({ ...u, name: 'Administrator', role: 'Admin' }));
+        return res.status(200).json({
+          success: true,
+          data: mapped
+        });
+      } catch (innerErr) {
+        return next(innerErr);
+      }
+    }
     next(error);
   }
 };
@@ -37,6 +79,7 @@ export const createUser = async (req, res, next) => {
     const cleanRole = role && role.trim() ? role.trim() : 'Admin';
 
     const db = getDb();
+    await ensureUserColumnsExist(db);
 
     // Check if username already exists
     const [existing] = await db.execute('SELECT id FROM users WHERE username = ?', [cleanUsername]);
@@ -86,6 +129,7 @@ export const updateUser = async (req, res, next) => {
     const cleanRole = role && role.trim() ? role.trim() : 'Admin';
 
     const db = getDb();
+    await ensureUserColumnsExist(db);
 
     // Check user exists
     const [existing] = await db.execute('SELECT id FROM users WHERE id = ?', [id]);

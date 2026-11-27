@@ -17,16 +17,21 @@ export const API_BASE_URL = import.meta.env.VITE_API_URL !== undefined
 export const getMediaUrl = (urlOrPath) => {
   if (!urlOrPath) return '';
   
-  // If it's an external URL (e.g. Unsplash)
-  if (urlOrPath.startsWith('http://') || urlOrPath.startsWith('https://')) {
-    if (urlOrPath.includes('localhost:5000')) {
-      const relativePart = urlOrPath.replace(/^https?:\/\/localhost:5000\/?/, '');
+  // If it's an uploaded media path, always normalize to relative /uploads/... in production
+  if (urlOrPath.includes('uploads/')) {
+    const match = urlOrPath.match(/uploads\/.+$/);
+    if (match) {
+      const relativePart = match[0];
       return API_BASE_URL ? `${API_BASE_URL}/${relativePart}` : `/${relativePart}`;
     }
+  }
+
+  // If it's an external URL (e.g. Unsplash, external CDN)
+  if (urlOrPath.startsWith('http://') || urlOrPath.startsWith('https://')) {
     return urlOrPath;
   }
 
-  // Relative path (e.g. 'uploads/file.png' or '/uploads/file.png')
+  // Relative path fallback (e.g. 'images/file.png')
   const cleanPath = urlOrPath.replace(/^\//, '');
   return API_BASE_URL ? `${API_BASE_URL}/${cleanPath}` : `/${cleanPath}`;
 };
