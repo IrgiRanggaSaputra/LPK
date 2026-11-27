@@ -4,7 +4,8 @@ import {
   getRegistrations, 
   exportCsv,
   resetRegistrations,
-  deleteRegistration
+  deleteRegistration,
+  toggleArchiveRegistration
 } from '../controllers/pendaftaranController.js';
 import { 
   getAllNews, 
@@ -104,6 +105,7 @@ router.post('/auth/login', login);                    // Admin login
    PROTECTED ADMIN DASHBOARD ROUTES
    ========================================== */
 router.get('/pendaftar', requireAdminAuth, getRegistrations);
+router.put('/pendaftar/:id/archive', requireAdminAuth, toggleArchiveRegistration);
 router.delete('/pendaftar/reset', requireAdminAuth, resetRegistrations);
 router.delete('/pendaftar/:id', requireAdminAuth, deleteRegistration);
 router.get('/pendaftar/export/csv', requireAdminAuth, exportCsv);

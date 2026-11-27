@@ -194,6 +194,36 @@ export const deleteRegistration = async (req, res, next) => {
 };
 
 /**
+ * Toggle Archive status of a registration (Admin).
+ * Archives or restores a candidate.
+ */
+export const toggleArchiveRegistration = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const db = getDb();
+
+    // Fetch existing status
+    const [rows] = await db.execute('SELECT id, name, is_archived FROM registrations WHERE id = ?', [id]);
+    if (rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Data pendaftar tidak ditemukan.' });
+    }
+
+    const currentStatus = Boolean(rows[0].is_archived);
+    const newStatus = currentStatus ? 0 : 1;
+
+    await db.execute('UPDATE registrations SET is_archived = ? WHERE id = ?', [newStatus, id]);
+
+    return res.status(200).json({
+      success: true,
+      message: newStatus === 1 ? `Data "${rows[0].name}" berhasil dipindahkan ke Arsip.` : `Data "${rows[0].name}" berhasil dipulihkan dari Arsip.`,
+      is_archived: newStatus
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Export registrations list as CSV file.
  * Cleanly formatted with UTF-8 BOM, semicolon delimiter for Indonesian/Global Excel,
  * proper text formatting for WhatsApp numbers (preserving leading 0), clean dates, and full file URLs.
@@ -201,7 +231,18 @@ export const deleteRegistration = async (req, res, next) => {
 export const exportCsv = async (req, res, next) => {
   try {
     const db = getDb();
-    const [list] = await db.query('SELECT * FROM registrations ORDER BY created_at DESC');
+    const { status } = req.query; // 'active', 'archived', or all
+
+    let query = 'SELECT * FROM registrations';
+    const params = [];
+    if (status === 'active') {
+      query += ' WHERE is_archived = 0';
+    } else if (status === 'archived') {
+      query += ' WHERE is_archived = 1';
+    }
+    query += ' ORDER BY created_at DESC';
+
+    const [list] = await db.query(query, params);
 
     const host = req.get('host');
     const protocol = req.protocol;
@@ -245,6 +286,7 @@ export const exportCsv = async (req, res, next) => {
     const headers = [
       "No",
       "ID Pendaftaran",
+      "Status Arsip",
       "Nama Lengkap",
       "Nomor WhatsApp",
       "Jenis Kelamin",
@@ -280,6 +322,7 @@ export const exportCsv = async (req, res, next) => {
       const row = [
         index++,
         item.id,
+        item.is_archived ? '"Diarsipkan"' : '"Aktif"',
         escapeCell(item.name),
         formatPhone(item.whatsapp),
         escapeCell(item.gender),

@@ -32,7 +32,12 @@ import {
   Globe,
   Upload,
   Image as ImageIcon,
-  Menu
+  Menu,
+  Archive,
+  ArchiveRestore,
+  Search,
+  Filter,
+  RotateCcw
 } from 'lucide-react';
 import './AdminDashboard.css';
 
@@ -82,6 +87,9 @@ export default function AdminDashboard() {
   const [registrantsList, setRegistrantsList] = useState([]);
   const [registrantsLoading, setRegistrantsLoading] = useState(false);
   const [selectedRegistrant, setSelectedRegistrant] = useState(null);
+  const [candidateSearch, setCandidateSearch] = useState('');
+  const [candidateJobFilter, setCandidateJobFilter] = useState('all');
+  const [candidateArchiveTab, setCandidateArchiveTab] = useState('active'); // 'active', 'archived', 'all'
 
   /* ==========================================================================
      TESTIMONIALS STATE
@@ -483,7 +491,8 @@ export default function AdminDashboard() {
   const handleExportCsv = async () => {
     try {
       const token = localStorage.getItem('adminToken');
-      const response = await fetch(`${API_BASE_URL}/api/pendaftar/export/csv`, {
+      const statusQuery = candidateArchiveTab !== 'all' ? `?status=${candidateArchiveTab}` : '';
+      const response = await fetch(`${API_BASE_URL}/api/pendaftar/export/csv${statusQuery}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (response.status === 401) return handleAuthError();
@@ -491,7 +500,7 @@ export default function AdminDashboard() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'laporan_pendaftar_lpk.csv';
+      a.download = `laporan_pendaftar_${candidateArchiveTab}_${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -500,6 +509,34 @@ export default function AdminDashboard() {
     } catch (err) {
       console.error(err);
       triggerNotification('error', 'Gagal mengekspor data CSV.');
+    }
+  };
+
+  const handleToggleArchive = async (id, name, isCurrentlyArchived) => {
+    const actionWord = isCurrentlyArchived ? 'memulihkan' : 'mengarsipkan';
+    try {
+      const token = localStorage.getItem('adminToken');
+      const response = await fetch(`${API_BASE_URL}/api/pendaftar/${id}/archive`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.status === 401) return handleAuthError();
+      const result = await response.json();
+      if (response.ok && result.success) {
+        triggerNotification('success', result.message);
+        setRegistrantsList(prev => prev.map(item => item.id === id ? { ...item, is_archived: result.is_archived } : item));
+        if (selectedRegistrant && selectedRegistrant.id === id) {
+          setSelectedRegistrant(prev => ({ ...prev, is_archived: result.is_archived }));
+        }
+      } else {
+        triggerNotification('error', result.message || `Gagal ${actionWord} data pendaftar.`);
+      }
+    } catch (err) {
+      console.error(err);
+      triggerNotification('error', `Terjadi kesalahan sistem saat ${actionWord} data.`);
     }
   };
 
@@ -1264,6 +1301,39 @@ export default function AdminDashboard() {
     navigate('/admin/login');
   };
 
+  // Dynamic Candidate Calculations (Active vs Archive, Search & Filter)
+  const activeRegistrants = registrantsList.filter(r => !r.is_archived);
+  const archivedRegistrants = registrantsList.filter(r => Boolean(r.is_archived));
+  const uniqueCandidateJobs = Array.from(new Set(registrantsList.map(r => r.desired_job).filter(Boolean))).sort();
+
+  const filteredRegistrants = registrantsList.filter((item) => {
+    // 1. Archive Tab Filter
+    const isArchived = Boolean(item.is_archived);
+    if (candidateArchiveTab === 'active' && isArchived) return false;
+    if (candidateArchiveTab === 'archived' && !isArchived) return false;
+
+    // 2. Job Filter
+    if (candidateJobFilter !== 'all' && item.desired_job !== candidateJobFilter) {
+      return false;
+    }
+
+    // 3. Search Query
+    if (candidateSearch.trim()) {
+      const q = candidateSearch.toLowerCase().trim();
+      const matchId = String(item.id).includes(q) || `#${item.id}`.includes(q);
+      const matchName = item.name ? item.name.toLowerCase().includes(q) : false;
+      const matchWa = item.whatsapp ? item.whatsapp.toLowerCase().includes(q) : false;
+      const matchJob = item.desired_job ? item.desired_job.toLowerCase().includes(q) : false;
+      const matchEdu = item.last_education ? item.last_education.toLowerCase().includes(q) : false;
+      const matchMajor = item.major ? item.major.toLowerCase().includes(q) : false;
+      const matchAddr = item.address ? item.address.toLowerCase().includes(q) : false;
+      const matchCity = item.birth_place_date ? item.birth_place_date.toLowerCase().includes(q) : false;
+      return matchId || matchName || matchWa || matchJob || matchEdu || matchMajor || matchAddr || matchCity;
+    }
+
+    return true;
+  });
+
   return (
     <div className="admin-layout">
 
@@ -1316,7 +1386,11 @@ export default function AdminDashboard() {
               <Users size={18} />
             </div>
             <span className="admin-nav-item-text">Daftar Pendaftar</span>
-            {registrantsList.length > 0 && <span className="admin-nav-badge red">{registrantsList.length}</span>}
+            {registrantsList.length > 0 && (
+              <span className="admin-nav-badge red">
+                {activeRegistrants.length}
+              </span>
+            )}
           </button>
 
           <button 
@@ -1663,11 +1737,14 @@ export default function AdminDashboard() {
            ==================================================================== */}
         {activeTab === 'registrants' && (
           <div className="admin-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+            {/* Header: Title & Action buttons */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
-                <h2>Daftar Calon Peserta ({registrantsList.length})</h2>
+                <h2>
+                  Daftar Calon Peserta ({candidateArchiveTab === 'active' ? activeRegistrants.length : candidateArchiveTab === 'archived' ? archivedRegistrants.length : registrantsList.length})
+                </h2>
                 <p className="admin-card-subtitle" style={{ marginBottom: 0 }}>
-                  Data formulir pendaftaran lengkap dari website.
+                  Kelola dan pantau seluruh formulir pendaftaran calon peserta magang/kerja Jepang dari website.
                 </p>
               </div>
               <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -1676,8 +1753,9 @@ export default function AdminDashboard() {
                   className="btn btn-secondary" 
                   disabled={registrantsList.length === 0}
                   style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}
+                  title="Unduh data ke format Excel/CSV"
                 >
-                  <FileSpreadsheet size={16} /> Unduh Data CSV
+                  <FileSpreadsheet size={16} /> Unduh CSV {candidateArchiveTab === 'archived' ? '(Arsip)' : candidateArchiveTab === 'active' ? '(Aktif)' : ''}
                 </button>
                 {registrantsList.length > 0 && (
                   <button 
@@ -1700,6 +1778,108 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            {/* Filter & Search Box */}
+            <div className="registrant-filter-box">
+              {/* Tabs: Calon Aktif vs Di-Arsipkan vs Semua */}
+              <div className="registrant-tabs-container">
+                <button
+                  type="button"
+                  className={`registrant-tab-btn ${candidateArchiveTab === 'active' ? 'active' : ''}`}
+                  onClick={() => setCandidateArchiveTab('active')}
+                >
+                  <Users size={16} />
+                  Calon Peserta Aktif
+                  <span className="registrant-tab-badge">{activeRegistrants.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`registrant-tab-btn ${candidateArchiveTab === 'archived' ? 'active' : ''}`}
+                  onClick={() => setCandidateArchiveTab('archived')}
+                >
+                  <Archive size={16} />
+                  Data Diarsipkan
+                  <span className="registrant-tab-badge">{archivedRegistrants.length}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`registrant-tab-btn ${candidateArchiveTab === 'all' ? 'active' : ''}`}
+                  onClick={() => setCandidateArchiveTab('all')}
+                >
+                  Semua Data
+                  <span className="registrant-tab-badge">{registrantsList.length}</span>
+                </button>
+              </div>
+
+              {/* Controls Row: Search Input + Job Filter Dropdown + Reset Filter Button */}
+              <div className="registrant-controls-row">
+                {/* Search Box */}
+                <div className="registrant-search-wrap">
+                  <Search size={18} className="registrant-search-icon" />
+                  <input
+                    type="text"
+                    className="registrant-search-input"
+                    placeholder="Cari berdasarkan nama, WhatsApp, ID, pendidikan, kota..."
+                    value={candidateSearch}
+                    onChange={(e) => setCandidateSearch(e.target.value)}
+                  />
+                  {candidateSearch && (
+                    <button
+                      type="button"
+                      className="registrant-search-clear"
+                      onClick={() => setCandidateSearch('')}
+                      title="Hapus pencarian"
+                    >
+                      <X size={16} />
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter per Bagian Job yang Diminati */}
+                <div className="registrant-filter-select-wrap">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#64748b', fontSize: '0.85rem', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                    <Filter size={15} /> Job:
+                  </div>
+                  <select
+                    className="registrant-filter-select"
+                    value={candidateJobFilter}
+                    onChange={(e) => setCandidateJobFilter(e.target.value)}
+                  >
+                    <option value="all">
+                      Semua Bidang Job ({candidateArchiveTab === 'active' ? activeRegistrants.length : candidateArchiveTab === 'archived' ? archivedRegistrants.length : registrantsList.length})
+                    </option>
+                    {uniqueCandidateJobs.map((job) => {
+                      const count = registrantsList.filter((r) => {
+                        if (candidateArchiveTab === 'active' && r.is_archived) return false;
+                        if (candidateArchiveTab === 'archived' && !r.is_archived) return false;
+                        return r.desired_job === job;
+                      }).length;
+                      return (
+                        <option key={job} value={job}>
+                          {job} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {/* Reset Filter Button */}
+                {(candidateSearch || candidateJobFilter !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCandidateSearch('');
+                      setCandidateJobFilter('all');
+                    }}
+                    className="btn btn-outline"
+                    style={{ fontSize: '0.825rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 0.85rem' }}
+                    title="Kembalikan semua filter ke awal"
+                  >
+                    <RotateCcw size={14} /> Reset Filter
+                  </button>
+                )}
+              </div>
+            </div>
+
             {registrantsLoading ? (
               <div style={{ textAlign: 'center', padding: '3rem' }}>
                 <Loader2 size={32} className="animate-spin" style={{ margin: '0 auto', color: 'var(--color-primary)' }} />
@@ -1708,6 +1888,27 @@ export default function AdminDashboard() {
               <div className="empty-state">
                 <Users size={48} className="empty-state-icon" />
                 <p>Belum ada pendaftaran masuk dari website.</p>
+              </div>
+            ) : filteredRegistrants.length === 0 ? (
+              <div className="empty-state">
+                <Search size={44} className="empty-state-icon" />
+                <p style={{ fontWeight: 600, fontSize: '1rem', color: '#1e293b', marginBottom: '0.5rem' }}>
+                  Tidak ada pendaftar yang cocok
+                </p>
+                <p style={{ fontSize: '0.875rem', color: '#64748b', maxWidth: '420px', margin: '0 auto 1.25rem' }}>
+                  Tidak ditemukan data untuk pencarian "{candidateSearch}" {candidateJobFilter !== 'all' ? `dengan filter job "${candidateJobFilter}"` : ''} di kategori {candidateArchiveTab === 'active' ? 'Calon Aktif' : candidateArchiveTab === 'archived' ? 'Arsip' : 'Semua Data'}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCandidateSearch('');
+                    setCandidateJobFilter('all');
+                  }}
+                  className="btn btn-secondary"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+                >
+                  <RotateCcw size={14} /> Bersihkan Filter
+                </button>
               </div>
             ) : (
               <div className="table-responsive">
@@ -1720,11 +1921,14 @@ export default function AdminDashboard() {
                       <th className="col-whatsapp">WhatsApp</th>
                       <th className="col-age-gender">Usia / JK</th>
                       <th className="col-job">Job Diminati</th>
+                      {candidateArchiveTab === 'all' && (
+                        <th className="col-status">Status</th>
+                      )}
                       <th className="col-actions">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {registrantsList.map((row) => (
+                    {filteredRegistrants.map((row) => (
                       <tr key={row.id}>
                         <td className="col-id">
                           <span className="badge-id">#{row.id}</span>
@@ -1744,15 +1948,36 @@ export default function AdminDashboard() {
                         <td className="col-job">
                           <span className="badge-program">{row.desired_job}</span>
                         </td>
+                        {candidateArchiveTab === 'all' && (
+                          <td className="col-status">
+                            <span className={`badge-status ${row.is_archived ? 'archived' : 'active'}`}>
+                              {row.is_archived ? 'Diarsipkan' : 'Aktif'}
+                            </span>
+                          </td>
+                        )}
                         <td className="col-actions">
                           <div className="admin-table-actions">
-                            <button onClick={() => setSelectedRegistrant(row)} className="btn btn-primary btn-mini" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <button 
+                              onClick={() => setSelectedRegistrant(row)} 
+                              className="btn btn-primary btn-mini" 
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                              title="Lihat profil pendaftar dan berkas CV"
+                            >
                               <Eye size={13} /> Detail & CV
+                            </button>
+                            <button
+                              onClick={() => handleToggleArchive(row.id, row.name, Boolean(row.is_archived))}
+                              className={`btn btn-outline btn-mini ${row.is_archived ? 'btn-restore-mini' : 'btn-archive-mini'}`}
+                              title={row.is_archived ? 'Pulihkan data ini ke calon peserta aktif' : 'Pindahkan data ini ke arsip'}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            >
+                              {row.is_archived ? <ArchiveRestore size={12} /> : <Archive size={12} />}
+                              {row.is_archived ? 'Pulihkan' : 'Arsip'}
                             </button>
                             <button 
                               onClick={() => handleDeleteSingleRegistrant(row.id, row.name)} 
                               className="btn btn-outline btn-mini btn-danger-mini"
-                              title="Hapus pendaftar ini"
+                              title="Hapus permanen data ini"
                             >
                               <Trash2 size={12} />
                             </button>
@@ -3037,8 +3262,13 @@ export default function AdminDashboard() {
             {/* Modal Header */}
             <div style={{ padding: '1.5rem 2rem', backgroundColor: 'var(--color-primary)', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>Profil & Berkas Pendaftar</h3>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(255,255,255,0.8)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <h3 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800 }}>Profil & Berkas Pendaftar</h3>
+                  <span className={`badge-status ${selectedRegistrant.is_archived ? 'archived' : 'active'}`}>
+                    {selectedRegistrant.is_archived ? 'Diarsipkan' : 'Aktif'}
+                  </span>
+                </div>
+                <p style={{ margin: 0, fontSize: '0.8rem', color: 'rgba(255,255,255,0.8)', marginTop: '0.25rem' }}>
                   ID Pendaftaran: #{selectedRegistrant.id} | Dibuat: {new Date(selectedRegistrant.created_at).toLocaleString('id-ID')} WIB
                 </p>
               </div>
@@ -3054,11 +3284,11 @@ export default function AdminDashboard() {
             <div style={{ padding: '2rem', overflowY: 'auto', flexGrow: 1 }}>
 
               {/* Toolbar */}
-              <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '1rem' }}>
+              <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', borderBottom: '1px solid #f1f5f9', paddingBottom: '1rem', flexWrap: 'wrap' }}>
                 <button
                   onClick={() => handlePrintPdf(selectedRegistrant)}
                   className="btn btn-secondary"
-                  style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.9rem' }}
+                  style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.875rem' }}
                 >
                   <Printer size={16} />
                   Cetak PDF / Print CV
@@ -3066,10 +3296,27 @@ export default function AdminDashboard() {
                 <button
                   onClick={() => handleWaContact(selectedRegistrant.whatsapp, selectedRegistrant.name, selectedRegistrant.desired_job)}
                   className="btn btn-primary"
-                  style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.9rem', backgroundColor: 'var(--color-success)', borderColor: 'var(--color-success)' }}
+                  style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.875rem', backgroundColor: 'var(--color-success)', borderColor: 'var(--color-success)' }}
                 >
                   <ExternalLink size={16} />
                   Hubungi WhatsApp
+                </button>
+                <button
+                  onClick={() => handleToggleArchive(selectedRegistrant.id, selectedRegistrant.name, Boolean(selectedRegistrant.is_archived))}
+                  className="btn btn-outline"
+                  style={{
+                    display: 'inline-flex',
+                    gap: '0.5rem',
+                    alignItems: 'center',
+                    fontSize: '0.875rem',
+                    borderColor: selectedRegistrant.is_archived ? '#16a34a' : '#d97706',
+                    color: selectedRegistrant.is_archived ? '#15803d' : '#b45309',
+                    backgroundColor: selectedRegistrant.is_archived ? '#f0fdf4' : '#fffbeb'
+                  }}
+                  title={selectedRegistrant.is_archived ? 'Pulihkan pendaftar ini ke daftar aktif' : 'Pindahkan pendaftar ini ke arsip'}
+                >
+                  {selectedRegistrant.is_archived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+                  {selectedRegistrant.is_archived ? 'Pulihkan dari Arsip' : 'Pindahkan ke Arsip'}
                 </button>
               </div>
 

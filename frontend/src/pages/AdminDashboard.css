@@ -637,13 +637,15 @@
 }
 
 .admin-table th {
-  background-color: var(--color-primary);
-  color: var(--color-bg-white);
-  font-weight: 700;
-  padding: 0.9rem 1.15rem;
+  background-color: var(--color-primary) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  padding: 0.95rem 1.15rem;
   border: none;
-  font-size: 0.875rem;
-  letter-spacing: 0.02em;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
 }
 
 .admin-table td {
@@ -678,62 +680,276 @@
   min-width: 42px;
 }
 
-/* Specific Table Column Sizing & No-Wrap */
-.admin-table th.col-id,
-.admin-table td.col-id {
+/* Specific Table Column Sizing & No-Wrap - Header text stays 100% bright white */
+.admin-table .col-id {
   width: 75px;
   min-width: 75px;
   text-align: center;
   white-space: nowrap !important;
 }
 
-.admin-table th.col-date,
-.admin-table td.col-date {
+.admin-table .col-date {
   width: 130px;
   min-width: 125px;
   white-space: nowrap !important;
-  color: #475569;
-  font-size: 0.875rem;
 }
 
-.admin-table th.col-name,
-.admin-table td.col-name {
+.admin-table td.col-date {
+  color: #475569;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.admin-table .col-name {
   min-width: 160px;
+}
+
+.admin-table td.col-name {
   font-weight: 700;
   color: var(--color-primary);
 }
 
-.admin-table th.col-whatsapp,
-.admin-table td.col-whatsapp {
+.admin-table .col-whatsapp {
   width: 145px;
   min-width: 140px;
   white-space: nowrap !important;
+}
+
+.admin-table td.col-whatsapp {
   font-family: inherit;
   font-weight: 600;
   color: #334155;
   letter-spacing: 0.02em;
 }
 
-.admin-table th.col-age-gender,
-.admin-table td.col-age-gender {
+.admin-table .col-age-gender {
   width: 170px;
   min-width: 160px;
   white-space: nowrap !important;
-  font-size: 0.875rem;
-  color: #475569;
 }
 
-.admin-table th.col-job,
-.admin-table td.col-job {
+.admin-table td.col-age-gender {
+  font-size: 0.875rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+.admin-table .col-job {
   min-width: 180px;
 }
 
-.admin-table th.col-actions,
-.admin-table td.col-actions {
+.admin-table .col-status {
+  width: 110px;
+  min-width: 100px;
   text-align: center;
   white-space: nowrap !important;
-  width: 140px;
-  min-width: 140px;
+}
+
+.admin-table .col-actions {
+  text-align: center;
+  white-space: nowrap !important;
+  width: 175px;
+  min-width: 175px;
+}
+
+/* Candidate Archive & Status Badges */
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.badge-status.active {
+  background-color: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+  border: 1px solid rgba(22, 163, 74, 0.25);
+}
+
+.badge-status.archived {
+  background-color: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+  border: 1px solid rgba(217, 119, 6, 0.25);
+}
+
+/* Registrant Filter Controls */
+.registrant-filter-box {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.15rem 1.25rem;
+  margin-bottom: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.registrant-tabs-container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 0.85rem;
+}
+
+.registrant-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.registrant-tab-btn:hover {
+  background-color: #e2e8f0;
+  color: var(--color-primary);
+}
+
+.registrant-tab-btn.active {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  border-color: var(--color-primary);
+  box-shadow: 0 2px 4px rgba(15, 44, 89, 0.15);
+}
+
+.registrant-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background-color: rgba(0, 0, 0, 0.08);
+  color: inherit;
+}
+
+.registrant-tab-btn.active .registrant-tab-badge {
+  background-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.registrant-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.registrant-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 250px;
+}
+
+.registrant-search-icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.registrant-search-input {
+  width: 100%;
+  padding: 0.65rem 2.2rem 0.65rem 2.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  background-color: #ffffff;
+  color: var(--color-text-dark);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.registrant-search-input:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(15, 44, 89, 0.12);
+}
+
+.registrant-search-clear {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem;
+}
+
+.registrant-search-clear:hover {
+  color: var(--color-accent-red);
+}
+
+.registrant-filter-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 240px;
+}
+
+.registrant-filter-select {
+  width: 100%;
+  padding: 0.65rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  background-color: #ffffff;
+  color: var(--color-text-dark);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.registrant-filter-select:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(15, 44, 89, 0.12);
+}
+
+.btn-archive-mini {
+  color: #b45309 !important;
+  border-color: #fcd34d !important;
+  background-color: #fffbeb !important;
+}
+
+.btn-archive-mini:hover {
+  background-color: #f59e0b !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+.btn-restore-mini {
+  color: #15803d !important;
+  border-color: #86efac !important;
+  background-color: #f0fdf4 !important;
+}
+
+.btn-restore-mini:hover {
+  background-color: #16a34a !important;
+  border-color: #16a34a !important;
+  color: #ffffff !important;
 }
 
 .badge-program {

@@ -115,6 +115,7 @@ const createTables = async () => {
       desired_job VARCHAR(100) NOT NULL,
       japan_reason TEXT NOT NULL,
       lpk_info_source VARCHAR(255) NOT NULL,
+      is_archived TINYINT(1) DEFAULT 0,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
   `;
@@ -269,7 +270,17 @@ const createTables = async () => {
         await dbPool.query(`ALTER TABLE facilities ADD COLUMN image_urls TEXT AFTER icon`);
       }
 
-      // 4. Update existing users with default values if null or empty
+      // 4. Check and add 'is_archived' column to registrations table
+      const [archCol] = await dbPool.query(`
+        SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS 
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'registrations' AND COLUMN_NAME = 'is_archived'
+      `);
+      if (archCol.length === 0) {
+        console.log("🔄 Migrating: Adding missing 'is_archived' column to 'registrations' table...");
+        await dbPool.query(`ALTER TABLE registrations ADD COLUMN is_archived TINYINT(1) DEFAULT 0 AFTER lpk_info_source`);
+      }
+
+      // 5. Update existing users with default values if null or empty
       await dbPool.query(`UPDATE users SET name = 'Administrator' WHERE name IS NULL OR name = ''`);
       await dbPool.query(`UPDATE users SET role = 'Admin' WHERE role IS NULL OR role = ''`);
 
